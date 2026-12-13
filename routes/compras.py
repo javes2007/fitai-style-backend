@@ -136,25 +136,33 @@ def compras():
     try:
         with conn.cursor() as c:
             _asegurar_tablas(c)
-            c.execute("SELECT id_pedido,total,estado,fecha_creacion FROM pedidos WHERE id_usuario=%s ORDER BY fecha_creacion DESC",(g.id_usuario,))
-            pedidos=c.fetchall()
-            if not pedidos:
-                return jsonify([]),200
-
-            ids=[p["id_pedido"] for p in pedidos]
-            marcadores=",".join(["%s"]*len(ids))
             c.execute(
-                "SELECT id_pedido,id_detalle,id_prenda_catalogo,nombre_prenda,precio,cantidad "
-                "FROM pedido_detalles WHERE id_pedido IN ("+marcadores+") ORDER BY id_detalle",
-                ids
+                """SELECT p.id_pedido,p.total,p.estado,p.fecha_creacion,
+                          d.id_detalle,d.id_prenda_catalogo,d.nombre_prenda,d.precio,d.cantidad
+                   FROM pedidos p
+                   LEFT JOIN pedido_detalles d ON d.id_pedido=p.id_pedido
+                   WHERE p.id_usuario=%s
+                   ORDER BY p.fecha_creacion DESC,p.id_pedido DESC,d.id_detalle ASC""",
+                (g.id_usuario,)
             )
-            detalles_por_pedido={pedido_id:[] for pedido_id in ids}
-            for detalle in c.fetchall():
-                detalle["precio"]=float(detalle["precio"])
-                detalles_por_pedido[detalle["id_pedido"]].append(detalle)
-
-            for pedido in pedidos:
-                pedido["total"]=float(pedido["total"])
-                pedido["detalles"]=detalles_por_pedido[pedido["id_pedido"]]
-            return jsonify(pedidos),200
+            pedidos_por_id={}
+            for fila in c.fetchall():
+                pedido_id=fila["id_pedido"]
+                if pedido_id not in pedidos_por_id:
+                    pedidos_por_id[pedido_id]={
+                        "id_pedido":pedido_id,
+                        "total":float(fila["total"]),
+                        "estado":fila["estado"],
+                        "fecha_creacion":fila["fecha_creacion"],
+                        "detalles":[]
+                    }
+                if fila["id_detalle"] is not None:
+                    pedidos_por_id[pedido_id]["detalles"].append({
+                        "id_detalle":fila["id_detalle"],
+                        "id_prenda_catalogo":fila["id_prenda_catalogo"],
+                        "nombre_prenda":fila["nombre_prenda"],
+                        "precio":float(fila["precio"]),
+                        "cantidad":fila["cantidad"]
+                    })
+            return jsonify(list(pedidos_por_id.values())),200
     finally: conn.close()
