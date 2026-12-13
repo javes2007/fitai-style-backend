@@ -1,4 +1,5 @@
 from flask import Blueprint, request, jsonify, g
+import threading
 from backend.auth.tokens import requiere_autenticacion
 from backend.security import limiter
 from backend.database.conexion import obtener_conexion
@@ -39,8 +40,18 @@ def allowed_file(filename):
     )
 
 
+_perfil_avatar_verificado = False
+_perfil_avatar_lock = threading.Lock()
+
+
 def _asegurar_perfil_avatar(c):
-    c.execute("""
+    global _perfil_avatar_verificado
+    if _perfil_avatar_verificado:
+        return
+    with _perfil_avatar_lock:
+        if _perfil_avatar_verificado:
+            return
+        c.execute("""
         CREATE TABLE IF NOT EXISTS avatar_perfiles (
             id_avatar INT AUTO_INCREMENT PRIMARY KEY,
             id_usuario INT NOT NULL UNIQUE,
@@ -55,6 +66,7 @@ def _asegurar_perfil_avatar(c):
             fecha_actualizacion TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
     """)
+        _perfil_avatar_verificado = True
 
 @avatar_bp.route("/avatar/perfil", methods=["GET"])
 @requiere_autenticacion
