@@ -5,8 +5,6 @@ from backend.database.conexion import obtener_conexion
 import os
 import uuid
 import json
-import cv2
-import numpy as np
 
 from backend.config import Config
 from backend.ia.mediapipe_ai import analizar_medidas
@@ -138,6 +136,9 @@ def guardar_perfil_avatar():
 @requiere_autenticacion
 @limiter.limit("5 per minute")
 def render_avatar():
+
+    import cv2
+    import numpy as np
 
     imagen_guardada_path = None
 
