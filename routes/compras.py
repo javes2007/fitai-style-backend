@@ -1,11 +1,22 @@
 from flask import Blueprint, jsonify, request, g
+import threading
 from backend.auth.tokens import requiere_autenticacion
 from backend.database.conexion import obtener_conexion
 
 compras_bp = Blueprint("compras", __name__)
 
+_tablas_verificadas = False
+_tablas_lock = threading.Lock()
+
+
 def _asegurar_tablas(c):
-    c.execute("""CREATE TABLE IF NOT EXISTS carrito (
+    global _tablas_verificadas
+    if _tablas_verificadas:
+        return
+    with _tablas_lock:
+        if _tablas_verificadas:
+            return
+        c.execute("""CREATE TABLE IF NOT EXISTS carrito (
         id_carrito INT AUTO_INCREMENT PRIMARY KEY,
         id_usuario INT NOT NULL, id_prenda INT NOT NULL, cantidad INT NOT NULL DEFAULT 1,
         fecha_agregado TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -25,6 +36,8 @@ def _asegurar_tablas(c):
         precio DECIMAL(12,2) NOT NULL, cantidad INT NOT NULL DEFAULT 1,
         INDEX idx_detalle_pedido (id_pedido)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""")
+        _tablas_verificadas = True
+
 
 def _item(r):
     return {"id_prenda":r["id_prenda"],"nombre":r["nombre_prenda"],"categoria":r["categoria"],
@@ -127,9 +140,23 @@ def compras():
             _asegurar_tablas(c)
             c.execute("SELECT id_pedido,total,estado,fecha_creacion FROM pedidos WHERE id_usuario=%s ORDER BY fecha_creacion DESC",(g.id_usuario,))
             pedidos=c.fetchall()
-            for p in pedidos:
-                p["total"]=float(p["total"])
-                c.execute("SELECT id_detalle,id_prenda_catalogo,nombre_prenda,precio,cantidad FROM pedido_detalles WHERE id_pedido=%s",(p["id_pedido"],))
-                p["detalles"]=c.fetchall()
+            if not pedidos:
+                return jsonify([]),200
+
+            ids=[p["id_pedido"] for p in pedidos]
+            marcadores=",".join(["%s"]*len(ids))
+            c.execute(
+                "SELECT id_pedido,id_detalle,id_prenda_catalogo,nombre_prenda,precio,cantidad "
+                "FROM pedido_detalles WHERE id_pedido IN ("+marcadores+") ORDER BY id_detalle",
+                ids
+            )
+            detalles_por_pedido={pedido_id:[] for pedido_id in ids}
+            for detalle in c.fetchall():
+                detalle["precio"]=float(detalle["precio"])
+                detalles_por_pedido[detalle["id_pedido"]].append(detalle)
+
+            for pedido in pedidos:
+                pedido["total"]=float(pedido["total"])
+                pedido["detalles"]=detalles_por_pedido[pedido["id_pedido"]]
             return jsonify(pedidos),200
     finally: conn.close()
