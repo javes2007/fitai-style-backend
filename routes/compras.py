@@ -17,28 +17,26 @@ def _asegurar_tablas(c):
         if _tablas_verificadas:
             return
         c.execute("""CREATE TABLE IF NOT EXISTS carrito (
-        id_carrito INT AUTO_INCREMENT PRIMARY KEY,
-        id_usuario INT NOT NULL, id_prenda INT NOT NULL, cantidad INT NOT NULL DEFAULT 1,
-        fecha_agregado TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        UNIQUE KEY uq_carrito_usuario_prenda (id_usuario,id_prenda),
-        INDEX idx_carrito_usuario (id_usuario)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""")
-    c.execute("""CREATE TABLE IF NOT EXISTS pedidos (
-        id_pedido INT AUTO_INCREMENT PRIMARY KEY,
-        id_usuario INT NOT NULL, total DECIMAL(12,2) NOT NULL DEFAULT 0,
-        estado VARCHAR(30) NOT NULL DEFAULT 'pendiente',
-        fecha_creacion TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        INDEX idx_pedidos_usuario (id_usuario)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""")
-    c.execute("""CREATE TABLE IF NOT EXISTS pedido_detalles (
-        id_detalle INT AUTO_INCREMENT PRIMARY KEY, id_pedido INT NOT NULL,
-        id_prenda_catalogo INT NOT NULL, nombre_prenda VARCHAR(100) NOT NULL,
-        precio DECIMAL(12,2) NOT NULL, cantidad INT NOT NULL DEFAULT 1,
-        INDEX idx_detalle_pedido (id_pedido)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""")
+            id_carrito INT AUTO_INCREMENT PRIMARY KEY,
+            id_usuario INT NOT NULL, id_prenda INT NOT NULL, cantidad INT NOT NULL DEFAULT 1,
+            fecha_agregado TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE KEY uq_carrito_usuario_prenda (id_usuario,id_prenda),
+            INDEX idx_carrito_usuario (id_usuario)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""")
+        c.execute("""CREATE TABLE IF NOT EXISTS pedidos (
+            id_pedido INT AUTO_INCREMENT PRIMARY KEY,
+            id_usuario INT NOT NULL, total DECIMAL(12,2) NOT NULL DEFAULT 0,
+            estado VARCHAR(30) NOT NULL DEFAULT 'pendiente',
+            fecha_creacion TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            INDEX idx_pedidos_usuario (id_usuario)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""")
+        c.execute("""CREATE TABLE IF NOT EXISTS pedido_detalles (
+            id_detalle INT AUTO_INCREMENT PRIMARY KEY, id_pedido INT NOT NULL,
+            id_prenda_catalogo INT NOT NULL, nombre_prenda VARCHAR(100) NOT NULL,
+            precio DECIMAL(12,2) NOT NULL, cantidad INT NOT NULL DEFAULT 1,
+            INDEX idx_detalle_pedido (id_pedido)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""")
         _tablas_verificadas = True
-
-
 def _item(r):
     return {"id_prenda":r["id_prenda"],"nombre":r["nombre_prenda"],"categoria":r["categoria"],
             "color":r["color"],"talla":r["talla"],"estilo":r["estilo"],
