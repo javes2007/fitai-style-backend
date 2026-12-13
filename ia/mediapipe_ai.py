@@ -2,11 +2,9 @@ import math
 from typing import Optional
 import base64
 
-import cv2  # type: ignore
-import mediapipe as mp
+import threading
 
 
-mp_pose = mp.solutions.pose
 
 
 class AnalizadorMedidas:
@@ -20,23 +18,27 @@ class AnalizadorMedidas:
     """
 
     def __init__(self):
-        # Configuración orientada a producción/Render: evitamos el coste
-        # excesivo de segmentation y del modelo Pose de máxima complejidad.
-        self.pose = mp_pose.Pose(
+        # Cargar visión solo cuando se solicite un análisis.
+        import cv2
+        import mediapipe as mp
+
+        self.cv2 = cv2
+        self.mp = mp
+        self.mp_pose = self.mp.solutions.pose
+        self.pose = self.mp_pose.Pose(
             static_image_mode=True,
             model_complexity=0,
             enable_segmentation=False,
             min_detection_confidence=0.5
         )
-        self.face_mesh = mp.solutions.face_mesh.FaceMesh(
+        self.face_mesh = self.mp.solutions.face_mesh.FaceMesh(
             static_image_mode=True,
             max_num_faces=1,
             refine_landmarks=False,
             min_detection_confidence=0.5
         )
 
-    @staticmethod
-    def _extraer_identidad_facial(resultado_rostro, imagen=None):
+    def _extraer_identidad_facial(self, resultado_rostro, imagen=None):
         """Extrae proporciones faciales 2D para parametrizar el avatar."""
         if not resultado_rostro.multi_face_landmarks:
             return {"detectado": False, "face_width": 0.50, "face_height": 0.50, "eye_spacing": 0.50, "eye_size": 0.50, "nose_length": 0.50, "nose_width": 0.50, "mouth_width": 0.50, "jaw_width": 0.50}
@@ -86,7 +88,7 @@ class AnalizadorMedidas:
                     ]
                     if inner.size:
                         pixels = inner.reshape(-1, 3)
-                        hsv = cv2.cvtColor(inner, cv2.COLOR_BGR2HSV).reshape(-1, 3)
+                        hsv = self.cv2.cvtColor(inner, self.cv2.COLOR_BGR2HSV).reshape(-1, 3)
                         mask = (
                             (hsv[:, 1] < 190) &
                             (hsv[:, 2] > 45) &
@@ -102,10 +104,10 @@ class AnalizadorMedidas:
                             resultado["skin_rgb"] = {"r": r, "g": g, "b": b}
                             resultado["skin_hex"] = "#{:02x}{:02x}{:02x}".format(r, g, b)
 
-                    ok, encoded = cv2.imencode(
+                    ok, encoded = self.cv2.imencode(
                         ".jpg",
                         face_crop,
-                        [int(cv2.IMWRITE_JPEG_QUALITY), 88]
+                        [int(self.cv2.IMWRITE_JPEG_QUALITY), 88]
                     )
                     if ok:
                         resultado["face_texture_data_url"] = (
@@ -123,8 +125,7 @@ class AnalizadorMedidas:
             (p1.y - p2.y) ** 2
         )
 
-    @staticmethod
-    def _preparar_imagen(imagen, max_dimension: int = 768):
+    def _preparar_imagen(self, imagen, max_dimension: int = 768):
         """
         Reduce imágenes antes de MediaPipe y conserva la relación de aspecto.
         Pose usa 768 px para ser ligero; el rostro puede usar hasta 1280 px
@@ -140,10 +141,10 @@ class AnalizadorMedidas:
         nuevo_ancho = max(1, int(ancho * escala))
         nuevo_alto = max(1, int(alto * escala))
 
-        return cv2.resize(
+        return self.cv2.resize(
             imagen,
             (nuevo_ancho, nuevo_alto),
-            interpolation=cv2.INTER_AREA
+            interpolation=self.cv2.INTER_AREA
         )
 
     def analizar(self, imagen_path: str, altura_cm: float = 170):
@@ -154,7 +155,7 @@ class AnalizadorMedidas:
         if not imagen_path:
             raise ValueError("No se proporcionó una imagen.")
 
-        imagen_original = cv2.imread(imagen_path)
+        imagen_original = self.cv2.imread(imagen_path)
 
         if imagen_original is None:
             raise ValueError(
@@ -166,13 +167,13 @@ class AnalizadorMedidas:
         imagen_pose = self._preparar_imagen(imagen_original, max_dimension=768)
         imagen_facial = self._preparar_imagen(imagen_original, max_dimension=1280)
 
-        imagen_pose_rgb = cv2.cvtColor(
+        imagen_pose_rgb = self.cv2.cvtColor(
             imagen_pose,
-            cv2.COLOR_BGR2RGB
+            self.cv2.COLOR_BGR2RGB
         )
-        imagen_facial_rgb = cv2.cvtColor(
+        imagen_facial_rgb = self.cv2.cvtColor(
             imagen_facial,
-            cv2.COLOR_BGR2RGB
+            self.cv2.COLOR_BGR2RGB
         )
 
         resultado = self.pose.process(imagen_pose_rgb)
@@ -188,15 +189,15 @@ class AnalizadorMedidas:
 
         landmarks = resultado.pose_landmarks.landmark
 
-        nariz = landmarks[mp_pose.PoseLandmark.NOSE]
-        hombro_izq = landmarks[mp_pose.PoseLandmark.LEFT_SHOULDER]
-        hombro_der = landmarks[mp_pose.PoseLandmark.RIGHT_SHOULDER]
-        cadera_izq = landmarks[mp_pose.PoseLandmark.LEFT_HIP]
-        cadera_der = landmarks[mp_pose.PoseLandmark.RIGHT_HIP]
-        rodilla_izq = landmarks[mp_pose.PoseLandmark.LEFT_KNEE]
-        rodilla_der = landmarks[mp_pose.PoseLandmark.RIGHT_KNEE]
-        tobillo_izq = landmarks[mp_pose.PoseLandmark.LEFT_ANKLE]
-        tobillo_der = landmarks[mp_pose.PoseLandmark.RIGHT_ANKLE]
+        nariz = landmarks[self.mp_pose.PoseLandmark.NOSE]
+        hombro_izq = landmarks[self.mp_pose.PoseLandmark.LEFT_SHOULDER]
+        hombro_der = landmarks[self.mp_pose.PoseLandmark.RIGHT_SHOULDER]
+        cadera_izq = landmarks[self.mp_pose.PoseLandmark.LEFT_HIP]
+        cadera_der = landmarks[self.mp_pose.PoseLandmark.RIGHT_HIP]
+        rodilla_izq = landmarks[self.mp_pose.PoseLandmark.LEFT_KNEE]
+        rodilla_der = landmarks[self.mp_pose.PoseLandmark.RIGHT_KNEE]
+        tobillo_izq = landmarks[self.mp_pose.PoseLandmark.LEFT_ANKLE]
+        tobillo_der = landmarks[self.mp_pose.PoseLandmark.RIGHT_ANKLE]
 
         landmarks_usados = [
             nariz, hombro_izq, hombro_der, cadera_izq, cadera_der,
@@ -299,11 +300,16 @@ class AnalizadorMedidas:
         }
 
 
-analizador_medidas = AnalizadorMedidas()
+_analizador_medidas = None
+_analizador_lock = threading.Lock()
 
 
 def analizar_medidas(imagen_path: str, altura_cm: float = 170):
     """
     Función sencilla para utilizar el analizador desde otros archivos.
     """
-    return analizador_medidas.analizar(imagen_path, altura_cm)
+    global _analizador_medidas
+    with _analizador_lock:
+        if _analizador_medidas is None:
+            _analizador_medidas = AnalizadorMedidas()
+        return _analizador_medidas.analizar(imagen_path, altura_cm)
