@@ -52,22 +52,21 @@ def _asegurar_perfil_avatar(c):
         if _perfil_avatar_verificado:
             return
         c.execute("""
-        CREATE TABLE IF NOT EXISTS avatar_perfiles (
-            id_avatar INT AUTO_INCREMENT PRIMARY KEY,
-            id_usuario INT NOT NULL UNIQUE,
-            edad INT NULL,
-            estilo VARCHAR(50) NULL,
-            cuerpo JSON NULL,
-            rostro JSON NULL,
-            cabello JSON NULL,
-            estetica JSON NULL,
-            foto_analizada BOOLEAN NOT NULL DEFAULT FALSE,
-            avatar_dna JSON NULL,
-            fecha_actualizacion TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-    """)
+            CREATE TABLE IF NOT EXISTS avatar_perfiles (
+                id_avatar INT AUTO_INCREMENT PRIMARY KEY,
+                id_usuario INT NOT NULL UNIQUE,
+                edad INT NULL,
+                estilo VARCHAR(50) NULL,
+                cuerpo JSON NULL,
+                rostro JSON NULL,
+                cabello JSON NULL,
+                estetica JSON NULL,
+                foto_analizada BOOLEAN NOT NULL DEFAULT FALSE,
+                avatar_dna JSON NULL,
+                fecha_actualizacion TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        """)
         _perfil_avatar_verificado = True
-
 @avatar_bp.route("/avatar/perfil", methods=["GET"])
 @requiere_autenticacion
 def obtener_perfil_avatar():
