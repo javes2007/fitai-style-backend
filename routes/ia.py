@@ -4,6 +4,7 @@ from backend.ia.mediapipe_ai import analizar_medidas
 from backend.utils import cache
 from backend.auth.tokens import requiere_autenticacion
 from backend.security import limiter
+from backend.config import Config
 
 import logging
 import os
@@ -13,7 +14,8 @@ import uuid
 ia_bp = Blueprint("ia", __name__)
 
 
-MAX_IMAGE_BYTES = 16 * 1024 * 1024
+MAX_IMAGE_BYTES = Config.MAX_CONTENT_LENGTH
+MAX_IMAGE_MB = max(1, MAX_IMAGE_BYTES // (1024 * 1024))
 
 def _leer_imagen_segura(archivo):
     import cv2
@@ -21,7 +23,7 @@ def _leer_imagen_segura(archivo):
 
     data = archivo.read(MAX_IMAGE_BYTES + 1)
     if len(data) > MAX_IMAGE_BYTES:
-        raise ValueError("La imagen supera el límite de 16 MB.")
+        raise ValueError(f"La imagen supera el límite de {MAX_IMAGE_MB} MB.")
     if not data:
         raise ValueError("La imagen está vacía.")
     imagen = cv2.imdecode(np.frombuffer(data, dtype=np.uint8), cv2.IMREAD_COLOR)
