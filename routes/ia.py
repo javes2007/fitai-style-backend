@@ -8,8 +8,6 @@ from backend.security import limiter
 import logging
 import os
 import uuid
-import cv2
-import numpy as np
 
 
 ia_bp = Blueprint("ia", __name__)
@@ -18,6 +16,9 @@ ia_bp = Blueprint("ia", __name__)
 MAX_IMAGE_BYTES = 16 * 1024 * 1024
 
 def _leer_imagen_segura(archivo):
+    import cv2
+    import numpy as np
+
     data = archivo.read(MAX_IMAGE_BYTES + 1)
     if len(data) > MAX_IMAGE_BYTES:
         raise ValueError("La imagen supera el límite de 16 MB.")
